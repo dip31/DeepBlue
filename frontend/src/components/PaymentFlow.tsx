@@ -40,13 +40,15 @@ export function PaymentFlow({ onComplete, onCancel }: { onComplete: () => void; 
           return;
         }
 
+        // Pass transactionId to get consistent risk score
         const result = await preRiskCheck(
           user.id, // Use authenticated user ID
           transaction.payee,
-          parseFloat(transaction.amount)
+          parseFloat(transaction.amount),
+          riskAnalysis?.transactionId // Pass transactionId for consistency
         );
         // PRE-RISK: store backend preRisk result
-        // Risk is evaluated by backend here (DeepBlue risk engine runs earlier on the Review & Confirm screen).
+        // This should now match the risk score from the RESULT screen
         setPreRiskResult(result);
       } catch (error) {
         console.error('Pre-risk check failed:', error);
@@ -58,7 +60,7 @@ export function PaymentFlow({ onComplete, onCancel }: { onComplete: () => void; 
     };
 
     performPreRiskCheck();
-  }, [user]);
+  }, [user, riskAnalysis]);
 
   // Step 2: Create order and open Cashfree popup
   const handlePay = async () => {
@@ -282,51 +284,152 @@ export function PaymentFlow({ onComplete, onCancel }: { onComplete: () => void; 
     preRiskResult.label === 'MEDIUM' ? '#f59e0b' :
       '#10b981';
 
+  // Convert 0-1 score to 0-100 for display
+  const displayScore = Math.round(preRiskResult.score * 100);
+
   return (
     <motion.div
       className="space-y-6"
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
     >
-      {/* Pre-risk result */}
-      <div className="glass-light rounded-lg p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg tracking-wide">Pre-Payment Risk Assessment</h3>
-          <div
-            className="px-3 py-1 rounded-full text-sm font-medium"
-            style={{
-              background: `${riskColor}20`,
-              color: riskColor,
-              border: `1px solid ${riskColor}40`
-            }}
-          >
-            {preRiskResult.label}
-          </div>
+      {/* Transaction Summary */}
+      <motion.div
+        className="glass-light rounded-lg p-4 space-y-2"
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+      >
+        <div className="flex justify-between items-center text-sm">
+          <span className="text-blue-300/60 tracking-wide">Payee</span>
+          <span className="tracking-wide">{transaction.payee}</span>
         </div>
+        <div className="flex justify-between items-center">
+          <span className="text-blue-300/60 tracking-wide text-sm">Amount</span>
+          <span className="text-2xl tracking-wide">
+            ₹{parseFloat(transaction.amount).toLocaleString()}
+          </span>
+        </div>
+        <div className="flex justify-between items-center text-sm">
+          <span className="text-blue-300/60 tracking-wide">Type</span>
+          <span className="tracking-wide capitalize">{transaction.intent}</span>
+        </div>
+      </motion.div>
 
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-blue-300/60 text-sm tracking-wide">Risk Score</span>
-            <span className="text-lg font-semibold" style={{ color: riskColor }}>
-              {(preRiskResult.score * 100).toFixed(0)}%
-            </span>
-          </div>
+      {/* Circular Risk Meter */}
+      <motion.div
+        className="relative py-8 flex flex-col items-center"
+        initial={{ opacity: 0, scale: 0.9 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.6, delay: 0.2 }}
+      >
+        <div className="relative w-48 h-48">
+          {/* Background circle */}
+          <div className="absolute inset-0 rounded-full glass-light" />
 
-          {preRiskResult.reasons.length > 0 && (
-            <div className="mt-4 space-y-2">
-              <p className="text-sm text-blue-300/60 tracking-wide">Risk Factors:</p>
-              <ul className="space-y-1">
-                {preRiskResult.reasons.map((reason, idx) => (
-                  <li key={idx} className="flex items-center gap-2 text-sm">
-                    <AlertTriangle className="w-4 h-4" style={{ color: riskColor }} />
-                    <span style={{ color: riskColor }}>{reason}</span>
-                  </li>
-                ))}
-              </ul>
+          {/* Gradient arc background */}
+          <svg className="absolute inset-0 w-full h-full -rotate-90">
+            <defs>
+              <linearGradient id="riskGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#10b981" />
+                <stop offset="50%" stopColor="#f59e0b" />
+                <stop offset="100%" stopColor="#ef4444" />
+              </linearGradient>
+            </defs>
+            <circle
+              cx="96"
+              cy="96"
+              r="70"
+              fill="none"
+              stroke="url(#riskGradient)"
+              strokeWidth="6"
+              strokeOpacity="0.2"
+              strokeDasharray="440 440"
+            />
+          </svg>
+
+          {/* Active arc */}
+          <motion.svg className="absolute inset-0 w-full h-full -rotate-90">
+            <motion.circle
+              cx="96"
+              cy="96"
+              r="70"
+              fill="none"
+              stroke={riskColor}
+              strokeWidth="6"
+              strokeLinecap="round"
+              strokeDasharray="440 440"
+              initial={{ strokeDashoffset: 440 }}
+              animate={{
+                strokeDashoffset: 440 - (displayScore / 100) * 440,
+              }}
+              transition={{ duration: 1, ease: "easeOut" }}
+              style={{
+                filter: `drop-shadow(0 0 6px ${riskColor}80)`,
+              }}
+            />
+          </motion.svg>
+
+          {/* Center score display */}
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <motion.div
+              className="text-5xl tabular-nums tracking-tight"
+              style={{ color: riskColor }}
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ delay: 0.5, type: 'spring', stiffness: 200 }}
+            >
+              {displayScore}
+            </motion.div>
+            <div className="text-xs text-blue-300/60 tracking-wider mt-1">
+              RISK SCORE
             </div>
-          )}
+          </div>
         </div>
-      </div>
+
+        {/* Risk level label */}
+        <motion.div
+          className="mt-6 text-center space-y-2"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.8 }}
+        >
+          <h3
+            className="text-xl tracking-wide"
+            style={{ color: riskColor }}
+          >
+            {preRiskResult.label} Risk
+          </h3>
+          <p className="text-xs text-blue-300/60 tracking-wide max-w-xs">
+            Based on transaction analysis
+          </p>
+        </motion.div>
+      </motion.div>
+
+      {/* Risk Factors */}
+      {preRiskResult.reasons.length > 0 && (
+        <motion.div
+          className="glass-light rounded-lg p-4 space-y-3"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+        >
+          <p className="text-sm text-blue-300/80 tracking-wide font-medium">Risk Factors:</p>
+          <div className="space-y-2">
+            {preRiskResult.reasons.map((reason, idx) => (
+              <motion.div
+                key={idx}
+                className="flex items-center gap-2 text-sm"
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.5 + idx * 0.1 }}
+              >
+                <AlertTriangle className="w-4 h-4 flex-shrink-0" style={{ color: riskColor }} />
+                <span className="text-blue-300/70 tracking-wide">{reason}</span>
+              </motion.div>
+            ))}
+          </div>
+        </motion.div>
+      )}
 
       {/* Payment status */}
       {isPolling && (

@@ -98,10 +98,8 @@ const convertBackendResponseToRiskAnalysis = (
   );
 
   // Convert ML anomaly score (0-1) to risk score (0-100) for display
-  // Use risk_score if available, otherwise derive from anomaly_score
-  const riskScore = backendResponse.risk_score
-    ? Math.round(backendResponse.risk_score * 10) // Convert 0-10 scale to 0-100
-    : Math.round((backendResponse.ml_anomaly_score || 0) * 100);
+  // Backend risk_score is on 0-10 scale, convert to 0-100 for display
+  const riskScore = backendResponse.risk_score || 0; // Keep as 0-10 scale
 
   return {
     riskScore,

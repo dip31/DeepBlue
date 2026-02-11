@@ -7,12 +7,15 @@ const riskHistoryService = require('../services/riskHistoryService');
 /**
  * POST /preRisk
  * Pre-risk check before payment
- * Input: { userId, vpa, amount, timestamp }
+ * This should return the SAME risk score as the transaction/decision endpoint
+ * to ensure consistency across screens
+ * 
+ * Input: { userId, vpa, amount, timestamp, transactionId }
  * Output: { score, label, reasons }
  */
 router.post('/preRisk', async (req, res) => {
   try {
-    const { userId, vpa, amount, timestamp } = req.body;
+    const { userId, vpa, amount, timestamp, transactionId } = req.body;
 
     // Validate required fields
     if (!userId || !vpa || !amount) {
@@ -21,6 +24,28 @@ router.post('/preRisk', async (req, res) => {
       });
     }
 
+    // If transactionId is provided, fetch the existing risk score from that transaction
+    if (transactionId) {
+      const Transaction = require('../models/Transaction');
+      const transaction = await Transaction.findOne({ transaction_id: transactionId });
+      
+      if (transaction) {
+        // Return the SAME risk score that was calculated during transaction/decision
+        const score = transaction.risk_score / 10; // Convert 0-10 to 0-1 scale
+        const label = transaction.risk_level;
+        const reasons = transaction.reason_codes || [];
+        
+        console.log(`[PRE-RISK] Using existing transaction risk: userId=${userId}, transactionId=${transactionId}, score=${score.toFixed(2)}, label=${label}`);
+        
+        return res.status(200).json({
+          score: parseFloat(score.toFixed(2)),
+          label,
+          reasons
+        });
+      }
+    }
+
+    // Fallback: If no transactionId or transaction not found, use simple rules
     const transactionAmount = parseFloat(amount);
     if (isNaN(transactionAmount) || transactionAmount <= 0) {
       return res.status(400).json({

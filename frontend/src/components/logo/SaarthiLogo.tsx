@@ -9,13 +9,13 @@ import {
 
 type LogoMode = 'idle' | 'analyzing' | 'warning';
 
-interface DeepBlueLogoProps {
+interface SaarthiLogoProps {
   mode?: LogoMode;
   size?: number;
   showText?: boolean;
 }
 
-export function DeepBlueLogo({ mode = 'idle', size = 64, showText = true }: DeepBlueLogoProps) {
+export function SaarthiLogo({ mode = 'idle', size = 64, showText = true }: SaarthiLogoProps) {
   const { currentTheme } = useAppStore();
 
   // Get theme colors from CSS variables
@@ -168,7 +168,7 @@ export function DeepBlueLogo({ mode = 'idle', size = 64, showText = true }: Deep
       {/* Logo Text */}
       {showText && (
         <div>
-          <h1 className="text-xl tracking-wide">DeepBlue</h1>
+          <h1 className="text-xl tracking-wide">Saarthi</h1>
           <p className="text-xs opacity-60 tracking-wider">
             Transaction Safety Layer
           </p>

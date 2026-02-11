@@ -117,7 +117,8 @@ async function updatePayeeRelationship(
     payeeRecord.days_since_first_transaction = daysSinceFirst;
     payeeRecord.relationship_duration_days = daysSinceFirst;
 
-    payeeRecord.is_new_payee = daysSinceFirst < 30;
+    // Update is_new_payee using the model method (considers both days AND transaction count)
+    payeeRecord.is_new_payee = payeeRecord.isNewPayee();
     payeeRecord.is_one_time = payeeRecord.total_transactions === 1;
     payeeRecord.is_recurring = payeeRecord.total_transactions >= 3;
 
@@ -202,6 +203,7 @@ async function extractPayeeFeatures(userId, payeeId) {
       return {
         is_new_payee: true,
         payee_trust_score: 0,
+        payee_payment_count: 0,
         payee_is_individual: true,
         is_one_time: false,
         is_recurring: false,
@@ -214,6 +216,7 @@ async function extractPayeeFeatures(userId, payeeId) {
     return {
       is_new_payee: payeeRecord.isNewPayee(),
       payee_trust_score: payeeRecord.trust_score,
+      payee_payment_count: payeeRecord.total_transactions,
       payee_is_individual: payeeRecord.payee_type === 'INDIVIDUAL',
       is_one_time: payeeRecord.isOneTimePayee(),
       is_recurring: payeeRecord.isRecurringPayee(),

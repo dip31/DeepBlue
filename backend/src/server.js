@@ -10,6 +10,7 @@ const cashfreeRoutes = require('./routes/cashfree');
 const nomineeRoutes = require('./routes/nominee');
 const behavioralSignalsRoutes = require('./routes/behavioralSignals');
 const { initRedis } = require('./utils/redis');
+const { startAutoRetrainingScheduler } = require('./services/autoRetraining');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -152,6 +153,9 @@ const startServer = async () => {
       console.log(`   POST http://localhost:${PORT}/cashfree/preRisk`);
       console.log(`   POST http://localhost:${PORT}/cashfree/createOrder`);
       console.log(`   GET  http://localhost:${PORT}/cashfree/orderStatus\n`);
+      
+      // Start auto-retraining scheduler
+      startAutoRetrainingScheduler();
     });
   } catch (error) {
     console.error('Failed to start server:', error);

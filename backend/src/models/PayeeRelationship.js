@@ -197,11 +197,24 @@ payeeRelationshipSchema.methods.getPayeeRiskLevel = function() {
 };
 
 /**
- * Check if payee is new (< 30 days)
+ * Check if payee is new (< 30 days OR < 3 successful transactions)
+ * 
+ * A payee is considered "new" if:
+ * - Less than 30 days since first transaction, OR
+ * - Less than 3 successful transactions
+ * 
+ * This ensures that even if a user makes multiple transactions to the same
+ * payee on the same day, after 3 successful transactions the payee is no longer "new"
  */
 payeeRelationshipSchema.methods.isNewPayee = function() {
   if (this.total_transactions === 0) return true;
-  return this.days_since_first_transaction < 30;
+  
+  // Consider both time AND transaction count
+  const daysSinceFirst = this.days_since_first_transaction || 0;
+  const successfulTxns = this.total_transactions - this.failed_transactions;
+  
+  // New if less than 30 days AND less than 3 successful transactions
+  return daysSinceFirst < 30 && successfulTxns < 3;
 };
 
 /**

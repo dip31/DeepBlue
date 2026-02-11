@@ -180,10 +180,11 @@ async function getPayeeProfile(userId, payeeId) {
  * Called after a transaction is saved.
  */
 async function updateUserProfileAfterTransaction(userId, amount, payeeId, intent, behavioralSignals) {
+  const Transaction = require('../models/Transaction');
   const user = await User.findOne({ user_id: userId });
   if (!user) return;
 
-  // Update transaction statistics
+  // Update transaction statistics (this increments total_transactions)
   user.updateTransactionStats(amount);
 
   // Update context (recent window)
@@ -244,6 +245,8 @@ async function updateUserProfileAfterTransaction(userId, amount, payeeId, intent
   user.payee_stats.unique_payees_count = uniquePayees.length;
 
   await user.save();
+  
+  console.log(`✅ User profile updated: ${userId} - Total transactions: ${user.total_transactions}, User type: ${user.user_type}`);
 }
 
 /**

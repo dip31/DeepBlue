@@ -102,6 +102,104 @@ router.post('/intent', async (req, res) => {
     
     await transaction.save();
     
+    // IMMEDIATE: Create/update payee relationship record
+    // This ensures "new recipient" status is accurate for subsequent transactions
+    try {
+      let payeeRelationship = await PayeeRelationship.findOne({ user_id, payee_id });
+      
+      if (!payeeRelationship) {
+        // Create new payee relationship
+        payeeRelationship = new PayeeRelationship({
+          user_id,
+          payee_id,
+          payee_name: payee_id, // Use payee_id as name for now
+          total_transactions: 1,
+          successful_transactions: 0, // Will be updated on feedback
+          failed_transactions: 0,
+          total_amount_sent: amount,
+          avg_amount: amount,
+          max_amount: amount,
+          min_amount: amount,
+          first_seen_date: new Date(),
+          last_transaction_date: new Date(),
+          trust_score: 0, // Start with 0, will increase with successful transactions
+          is_new_payee: true,
+          is_one_time: true,
+          is_recurring: false
+        });
+        
+        await payeeRelationship.save();
+        console.log(`✅ Created new payee relationship: ${user_id} -> ${payee_id}`);
+      } else {
+        // Update existing relationship (increment transaction count)
+        payeeRelationship.total_transactions += 1;
+        payeeRelationship.last_transaction_date = new Date();
+        
+        // Update is_one_time and is_recurring flags
+        payeeRelationship.is_one_time = payeeRelationship.total_transactions === 1;
+        payeeRelationship.is_recurring = payeeRelationship.total_transactions >= 3;
+        
+        // Update is_new_payee based on days since first transaction AND transaction count
+        const daysSinceFirst = Math.floor(
+          (Date.now() - new Date(payeeRelationship.first_seen_date)) / (1000 * 60 * 60 * 24)
+        );
+        const successfulTxns = payeeRelationship.total_transactions - (payeeRelationship.failed_transactions || 0);
+        
+        // New if less than 30 days AND less than 3 successful transactions
+        payeeRelationship.is_new_payee = daysSinceFirst < 30 && successfulTxns < 3;
+        
+        await payeeRelationship.save();
+        console.log(`✅ Updated payee relationship: ${user_id} -> ${payee_id} (${payeeRelationship.total_transactions} transactions, is_new: ${payeeRelationship.is_new_payee})`);
+      }
+    } catch (error) {
+      console.error('Error creating/updating payee relationship:', error);
+      // Don't block transaction if this fails
+    }
+    
+    // Send trusted contact alert IMMEDIATELY for MEDIUM/HIGH-risk transactions
+    // This gives the trusted contact time to contact the user and potentially stop the transaction
+    if (riskDecision.risk_level === 'MEDIUM' || riskDecision.risk_level === 'HIGH') {
+      try {
+        const user = await User.findOne({ user_id });
+        if (user && user.nominee && user.nominee.enabled && user.nominee.verified) {
+          // Check cooldown before sending alert (10 minutes default)
+          const cooldownMs = 10 * 60 * 1000; // 10 minutes
+          if (user.canSendNomineeAlert && user.canSendNomineeAlert(cooldownMs)) {
+            console.log(`📱 Sending trusted contact alert for ${riskDecision.risk_level}-risk transaction ${transaction_id} (₹${amount})`);
+            // Fire-and-forget trusted contact alert (don't block risk analysis response)
+            sendNomineeAlert({
+              nomineePhone: user.nominee.phone,
+              nomineeName: user.nominee.name,
+              userName: user.name || user.user_id || 'your contact',
+              amount,
+              payee_id
+            }).then(() => {
+              console.log(`✅ Trusted contact alert sent for ${riskDecision.risk_level}-risk transaction ${transaction_id}`);
+              // Record alert sent for cooldown
+              if (user.recordNomineeAlert) {
+                user.recordNomineeAlert();
+                user.save().catch(e => console.error('Failed to record trusted contact alert:', e));
+              }
+              transaction.nominee_alerted = true;
+              transaction.save().catch(e => console.error('Failed to update nominee_alerted:', e));
+            }).catch(err => {
+              console.error('Trusted contact alert failed:', err);
+            });
+          } else {
+            const lastAlert = user.nominee.last_nominee_alert_at;
+            const elapsed = lastAlert ? Math.round((Date.now() - new Date(lastAlert).getTime()) / 1000) : 0;
+            console.log(`⏳ Trusted contact alert skipped - cooldown active for user ${user_id} (last alert: ${elapsed}s ago, cooldown: ${cooldownMs/1000}s)`);
+          }
+        } else {
+          console.log(`ℹ️ Trusted contact alert skipped - nominee not configured or not verified for user ${user_id}`);
+        }
+      } catch (err) {
+        console.error('Error sending nominee alert:', err);
+      }
+    } else {
+      console.log(`ℹ️ Trusted contact alert skipped - risk level is ${riskDecision.risk_level} (only MEDIUM/HIGH trigger alerts)`);
+    }
+    
     // Set delay state if HIGH risk
     if (riskDecision.action === 'DELAY') {
       await setDelayState(transaction_id, 600); // 10 minutes TTL

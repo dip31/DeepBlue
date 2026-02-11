@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { ArrowLeft, User, Shield, Lock, LogOut, Edit2, Check, X } from 'lucide-react';
+import { ArrowLeft, User, Shield, Lock, LogOut, Edit2, Check, X, UserCircle2, Trash2 } from 'lucide-react';
 import { useAuthStore } from '../state/authStore';
 import { useState, useEffect } from 'react';
 
@@ -38,6 +38,12 @@ export function ProfilePage({ onBack }: ProfilePageProps) {
   const [editingField, setEditingField] = useState<string | null>(null);
   const [editValue, setEditValue] = useState('');
 
+  // Trusted Contact state
+  const [trustedContactName, setTrustedContactName] = useState('');
+  const [trustedContactPhone, setTrustedContactPhone] = useState('');
+  const [trustedContactRelationship, setTrustedContactRelationship] = useState('');
+  const [hasTrustedContact, setHasTrustedContact] = useState(false);
+
   // Fetch user profile
   useEffect(() => {
     if (user?.id) {
@@ -54,7 +60,7 @@ export function ProfilePage({ onBack }: ProfilePageProps) {
       if (!user?.id) {
         console.log('ProfilePage: No user ID found', user);
         setLoading(false);
-        setError('Please log in to view your profile');
+        setError('Please log out and log in again to view your profile');
         return;
       }
       
@@ -73,6 +79,14 @@ export function ProfilePage({ onBack }: ProfilePageProps) {
       const data = await response.json();
       console.log('ProfilePage: Profile loaded:', data.user);
       setProfile(data.user);
+      
+      // Load trusted contact if exists
+      if (data.user.nominee && data.user.nominee.enabled) {
+        setTrustedContactName(data.user.nominee.name || '');
+        setTrustedContactPhone(data.user.nominee.phone || '');
+        setTrustedContactRelationship(data.user.nominee.relationship || '');
+        setHasTrustedContact(true);
+      }
     } catch (err) {
       console.error('Error loading profile:', err);
       setError(err instanceof Error ? err.message : 'Failed to load profile');
@@ -496,14 +510,133 @@ export function ProfilePage({ onBack }: ProfilePageProps) {
         </div>
       </motion.div>
 
-      {/* DeepBlue Protection Status */}
+      {/* Trusted Contact Section */}
+      <motion.div
+        className="glass-light rounded-lg p-4 space-y-3"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.35 }}
+      >
+        <h3 className="text-sm tracking-wide flex items-center gap-2">
+          <UserCircle2 className="w-4 h-4" />
+          Trusted Contact
+        </h3>
+        <p className="text-xs text-blue-300/60 tracking-wide">
+          Add a trusted contact who will receive SMS alerts if you attempt a MEDIUM/HIGH-risk payment.
+        </p>
+        
+        <div className="space-y-2">
+          <input
+            type="text"
+            placeholder="Name"
+            value={trustedContactName}
+            onChange={(e) => setTrustedContactName(e.target.value)}
+            className="w-full px-3 py-2 rounded bg-blue-500/10 text-white text-xs placeholder-blue-300/40"
+          />
+          <input
+            type="tel"
+            placeholder="Phone number (e.g., +919876543210)"
+            value={trustedContactPhone}
+            onChange={(e) => setTrustedContactPhone(e.target.value)}
+            className="w-full px-3 py-2 rounded bg-blue-500/10 text-white text-xs placeholder-blue-300/40"
+          />
+          <input
+            type="text"
+            placeholder="Relationship (optional)"
+            value={trustedContactRelationship}
+            onChange={(e) => setTrustedContactRelationship(e.target.value)}
+            className="w-full px-3 py-2 rounded bg-blue-500/10 text-white text-xs placeholder-blue-300/40"
+          />
+        </div>
+        
+        <div className="flex gap-2">
+          <button
+            onClick={async () => {
+              if (!user?.id) {
+                alert('Please log in to save trusted contact');
+                return;
+              }
+              if (!trustedContactName || !trustedContactPhone) {
+                alert('Please enter name and phone number');
+                return;
+              }
+              
+              try {
+                const response = await fetch(`http://localhost:3000/user/nominee`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    user_id: user.id,
+                    name: trustedContactName,
+                    phone: trustedContactPhone,
+                    relationship: trustedContactRelationship
+                  })
+                });
+                
+                if (!response.ok) throw new Error('Failed to save');
+                
+                setHasTrustedContact(true);
+                alert('✅ Trusted contact saved successfully!');
+                await loadProfile();
+              } catch (err) {
+                console.error(err);
+                alert('Failed to save trusted contact');
+              }
+            }}
+            className="flex-1 px-4 py-2 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs transition-colors"
+          >
+            {hasTrustedContact ? 'Update Trusted Contact' : 'Save Trusted Contact'}
+          </button>
+          
+          {hasTrustedContact && (
+            <button
+              onClick={async () => {
+                if (!confirm('Remove trusted contact?')) return;
+                
+                try {
+                  if (!user?.id) return;
+                  const response = await fetch(`http://localhost:3000/user/nominee`, {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      user_id: user.id
+                    })
+                  });
+                  
+                  if (!response.ok) throw new Error('Failed to delete');
+                  
+                  setTrustedContactName('');
+                  setTrustedContactPhone('');
+                  setTrustedContactRelationship('');
+                  setHasTrustedContact(false);
+                  alert('Trusted contact removed');
+                  await loadProfile();
+                } catch (err) {
+                  console.error(err);
+                  alert('Failed to remove trusted contact');
+                }
+              }}
+              className="px-4 py-2 rounded bg-red-600/20 hover:bg-red-600/30 text-red-400 transition-colors"
+              title="Remove trusted contact"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+        
+        {hasTrustedContact && (
+          <p className="text-xs text-green-400">✓ Trusted contact configured - will receive SMS alerts for MEDIUM/HIGH-risk transactions</p>
+        )}
+      </motion.div>
+
+      {/* Saarthi Protection Status */}
       <motion.div
         className="glass-light rounded-lg p-4 space-y-3"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.4 }}
       >
-        <h3 className="text-sm tracking-wide">DeepBlue Protection</h3>
+        <h3 className="text-sm tracking-wide">Saarthi Protection</h3>
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="text-blue-300/60 tracking-wide">AI Fraud Detection</span>

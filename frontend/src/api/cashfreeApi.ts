@@ -22,11 +22,13 @@ export interface OrderStatusResponse {
 
 /**
  * Pre-risk check before payment
+ * Now accepts optional transactionId to ensure consistency with transaction/decision
  */
 export async function preRiskCheck(
   userId: string,
   vpa: string,
-  amount: number
+  amount: number,
+  transactionId?: string
 ): Promise<PreRiskResponse> {
   try {
     const response = await fetch(`${API_BASE_URL}/cashfree/preRisk`, {
@@ -38,7 +40,8 @@ export async function preRiskCheck(
         userId,
         vpa,
         amount,
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
+        transactionId // Pass transactionId to get consistent risk score
       }),
     });
 

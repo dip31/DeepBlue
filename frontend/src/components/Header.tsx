@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 import { useTransactionStore } from '../state/transactionStore';
 import { useAppStore } from '../state/appStore';
-import { DeepBlueLogo } from './logo/DeepBlueLogo';
+import { SaarthiLogo } from './logo/SaarthiLogo';
 import { Settings } from 'lucide-react';
 
 export function Header({ onSettingsClick }: { onSettingsClick?: () => void }) {
@@ -49,7 +49,7 @@ export function Header({ onSettingsClick }: { onSettingsClick?: () => void }) {
     <header className="relative z-10 px-8 py-6">
       <div className="max-w-7xl mx-auto flex items-center justify-between">
         {/* Logo */}
-        <DeepBlueLogo mode={getLogoMode()} size={48} showText={false} />
+        <SaarthiLogo mode={getLogoMode()} size={48} showText={false} />
 
         {/* Right side controls */}
         <div className="flex items-center gap-4">

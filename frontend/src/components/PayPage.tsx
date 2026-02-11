@@ -71,15 +71,12 @@ export function PayPage({ onBack, onProceed, onCancel }: PayPageProps) {
       }
 
       setRiskAnalysis(analysis);
-      setPhase('RESULT');
+      // Skip RESULT phase, go directly to PRE_RISK (payment flow with risk meter)
+      setPhase('PRE_RISK');
     } catch (error) {
       console.error('Error analyzing transaction:', error);
-      setPhase('RESULT');
+      setPhase('PRE_RISK');
     }
-  };
-
-  const handleProceedToPayment = () => {
-    setPhase('PRE_RISK');
   };
 
   const handleCancelTransaction = () => {
@@ -125,7 +122,7 @@ export function PayPage({ onBack, onProceed, onCancel }: PayPageProps) {
               <div>
                 <h2 className="text-xl tracking-wide">Send Money</h2>
                 <p className="text-xs text-blue-300/60 tracking-wide">
-                  Protected by DeepBlue AI
+                  Protected by Saarthi AI
                 </p>
               </div>
             </div>
@@ -147,57 +144,7 @@ export function PayPage({ onBack, onProceed, onCancel }: PayPageProps) {
           </motion.div>
         )}
 
-        {/* RESULT STATE - Risk visualization and decision */}
-        {phase === 'RESULT' && (
-          <motion.div
-            key="result"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.4 }}
-          >
-            <div className="space-y-6">
-              {/* Transaction summary */}
-              <motion.div
-                className="glass-light rounded-lg p-4 space-y-2"
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-              >
-                <div className="flex justify-between items-center text-sm">
-                  <span className="text-blue-300/60 tracking-wide">Payee</span>
-                  <span className="tracking-wide">{transaction.payee}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-blue-300/60 tracking-wide text-sm">Amount</span>
-                  <span className="text-2xl tracking-wide">
-                    ${parseFloat(transaction.amount).toLocaleString()}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center text-sm">
-                  <span className="text-blue-300/60 tracking-wide">Type</span>
-                  <span className="tracking-wide capitalize">{transaction.intent}</span>
-                </div>
-              </motion.div>
-
-              {/* Risk dial visualization */}
-              <RiskDial />
-
-              {/* Risk explanation cards */}
-              <RiskCards />
-
-              {/* Security boundary */}
-              <SecurityBoundary />
-
-              {/* Decision panel */}
-              <DecisionPanel
-                onProceed={handleProceedToPayment}
-                onCancel={handleCancelTransaction}
-              />
-            </div>
-          </motion.div>
-        )}
-
-        {/* PRE_RISK STATE - Pre-risk check and payment flow */}
+        {/* PRE_RISK STATE - Pre-risk check and payment flow with risk meter */}
         {(phase === 'PRE_RISK' ||
           phase === 'PAYMENT' ||
           phase === 'PAYMENT_POLLING' ||

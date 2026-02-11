@@ -153,7 +153,7 @@ export const useAuthStore = create<AuthState>()(
       },
     }),
     {
-      name: 'deepblue-auth',
+      name: 'saarthi-auth',
       partialize: (state) => ({
         isAuthenticated: state.isAuthenticated,
         user: state.user,

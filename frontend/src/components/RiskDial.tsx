@@ -7,11 +7,10 @@ export function RiskDial() {
   const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
   const dialRef = useRef<HTMLDivElement>(null);
 
-  // Use backend anomaly_score (0-1) converted to 0-100 for display
-  // This is the source of truth from ML model
-  const anomalyScore = riskAnalysis?.anomalyScore || 0;
-  const displayScore = Math.round(anomalyScore * 100);
-  const riskScore = riskAnalysis?.riskScore || displayScore; // Fallback to display score
+  // Use backend risk_score (0-10 scale) converted to 0-100 for display
+  // Backend returns risk_score on 0-10 scale, we display as 0-100
+  const backendRiskScore = riskAnalysis?.riskScore || 0;
+  const displayScore = Math.round(backendRiskScore * 10); // Convert 0-10 to 0-100
 
   // Animated risk score with overshoot
   const animatedScore = useMotionValue(0);

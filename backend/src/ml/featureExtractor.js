@@ -42,7 +42,7 @@ async function extractFeaturesV1(transactionData, user, payeeRelationship, behav
   const payee_trust_score = payeeRelationship ? payeeRelationship.trust_score : 0.0;
   
   // Feature 5: payee_payment_count
-  const payee_payment_count = payeeRelationship ? payeeRelationship.payment_count : 0;
+  const payee_payment_count = payeeRelationship ? (payeeRelationship.payment_count || payeeRelationship.total_transactions || 0) : 0;
   
   // Feature 6: txn_frequency_recent (transactions in last hour vs baseline)
   const recentTxnCount = await getRecentTransactionCount(user.user_id, 60); // Last 60 minutes

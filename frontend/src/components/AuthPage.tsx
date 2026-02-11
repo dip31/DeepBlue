@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAuthStore } from '../state/authStore';
-import { DeepBlueLogo } from './logo/DeepBlueLogo';
+import { SaarthiLogo } from './logo/SaarthiLogo';
 import { Mail, Lock, User, Phone, ArrowRight } from 'lucide-react';
 import type { UsageContext } from '../state/authStore';
 
@@ -92,7 +92,7 @@ export function AuthPage() {
         <div className="glass rounded-2xl p-8 space-y-8">
           {/* Logo */}
           <div className="flex justify-center">
-            <DeepBlueLogo mode="idle" size={64} showText={true} />
+            <SaarthiLogo mode="idle" size={64} showText={true} />
           </div>
 
           {/* Mode toggle */}
@@ -333,7 +333,7 @@ export function AuthPage() {
                 <h3 className="text-sm text-blue-200/80 mb-4">Step 3: Usage Context</h3>
 
                 <div className="space-y-2">
-                  <label className="text-sm text-blue-200/80">How will you use DeepBlue?</label>
+                  <label className="text-sm text-blue-200/80">How will you use Saarthi?</label>
                   <div className="space-y-2">
                     {[
                       { value: 'personal' as UsageContext, label: 'Personal Use', desc: 'Managing personal transactions' },

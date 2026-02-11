@@ -1,96 +1,104 @@
 /**
- * ML Inference API Routes
+ * ML Routes
  * 
- * Contract: docs/ML_CONTRACT_v1.md
- * Endpoint: POST /ml/infer
+ * Endpoints for ML model management and monitoring
  */
 
 const express = require('express');
 const router = express.Router();
-const { infer, validateFeatureVector } = require('../ml/inferenceService');
+const { infer, initializeModel } = require('../ml/inferenceService');
+const { manualRetrain, getRetrainingStatus } = require('../services/autoRetraining');
 
 /**
- * POST /ml/infer
- * ML inference endpoint (frozen contract v1)
+ * GET /ml/health
+ * Check ML model health
  */
-router.post('/infer', async (req, res) => {
+router.get('/health', async (req, res) => {
   try {
-    const { feature_version, features } = req.body;
-
-    // Validate feature version
-    if (feature_version !== 'v1') {
-      return res.status(400).json({
-        error: 'Invalid feature_version',
-        message: `Expected 'v1', got '${feature_version}'`
-      });
-    }
-
-    // Validate feature vector
-    if (!features || typeof features !== 'object') {
-      return res.status(400).json({
-        error: 'Missing or invalid features',
-        message: 'Features must be an object'
-      });
-    }
-
-    try {
-      validateFeatureVector(features);
-    } catch (validationError) {
-      return res.status(400).json({
-        error: 'Feature validation failed',
-        message: validationError.message
-      });
-    }
-
-    // Run inference (with timeout)
-    const timeoutPromise = new Promise((_, reject) => {
-      setTimeout(() => reject(new Error('Inference timeout')), 500);
+    await initializeModel();
+    res.json({
+      status: 'OK',
+      message: 'ML model loaded successfully',
+      timestamp: new Date().toISOString()
     });
-
-    const inferencePromise = infer(features);
-
-    const result = await Promise.race([inferencePromise, timeoutPromise]);
-
-    // Return result
-    res.status(200).json(result);
-
   } catch (error) {
-    console.error('ML inference error:', error);
-    
-    if (error.message === 'Inference timeout') {
-      return res.status(504).json({
-        error: 'Inference timeout',
-        message: 'ML inference exceeded 500ms timeout'
-      });
-    }
-
     res.status(500).json({
-      error: 'Inference failed',
-      message: process.env.NODE_ENV === 'development' ? error.message : 'Internal server error'
+      status: 'ERROR',
+      message: error.message,
+      timestamp: new Date().toISOString()
     });
   }
 });
 
 /**
- * GET /ml/health
- * ML service health check
+ * POST /ml/infer
+ * Run ML inference on feature vector
  */
-router.get('/health', async (req, res) => {
+router.post('/infer', async (req, res) => {
   try {
-    const { initializeModel } = require('../ml/inferenceService');
-    await initializeModel();
+    const { features } = req.body;
     
-    res.status(200).json({
-      status: 'OK',
-      model_loaded: true,
-      feature_version: 'v1',
-      model_version: 'v1.0.0'
+    if (!features) {
+      return res.status(400).json({
+        error: 'Missing required field: features'
+      });
+    }
+
+    const result = await infer(features);
+    res.json(result);
+  } catch (error) {
+    console.error('ML inference error:', error);
+    res.status(500).json({
+      error: 'ML inference failed',
+      message: error.message
     });
+  }
+});
+
+/**
+ * POST /ml/retrain
+ * Manually trigger model retraining
+ */
+router.post('/retrain', async (req, res) => {
+  try {
+    console.log('🔄 Manual retraining requested via API...');
+    const result = await manualRetrain();
+    
+    if (result.retrained) {
+      res.json({
+        success: true,
+        message: 'Model retrained successfully',
+        ...result
+      });
+    } else {
+      res.status(500).json({
+        success: false,
+        message: 'Retraining failed',
+        error: result.error
+      });
+    }
+  } catch (error) {
+    console.error('Retraining error:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Retraining failed',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * GET /ml/status
+ * Get retraining status and configuration
+ */
+router.get('/status', (req, res) => {
+  try {
+    const status = getRetrainingStatus();
+    res.json(status);
   } catch (error) {
     res.status(500).json({
-      status: 'ERROR',
-      model_loaded: false,
-      error: error.message
+      error: 'Failed to get status',
+      message: error.message
     });
   }
 });

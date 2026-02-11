@@ -1,19 +1,25 @@
+const { sendNomineeAlert: sendNomineeSMS } = require('../services/smsService');
+
 /**
- * nomineeAlert.js
- * Utility to send nominee/trusted-contact alerts via SMS.
- * Uses Twilio SMS service for real SMS delivery.
+ * Wrapper function to send nominee alert
+ * Handles parameter extraction and error handling
  */
-
-const { sendNomineeAlert: sendSMS } = require('../services/smsService');
-
-const sendNomineeAlert = async ({ nomineePhone, nomineeName, userName }) => {
+async function sendNomineeAlert({ nomineePhone, nomineeName, userName, amount, payee_id }) {
   try {
-    const result = await sendSMS(nomineePhone, userName);
-    return { status: result.success ? 'SENT' : 'FAILED', ...result };
-  } catch (error) {
-    console.error('Nominee alert error:', error);
-    return { status: 'FAILED', error: error.message };
-  }
-};
+    if (!nomineePhone) {
+      console.warn('⚠️ Nominee phone not provided');
+      return { success: false, error: 'No phone number' };
+    }
 
-module.exports = { sendNomineeAlert };
+    await sendNomineeSMS(nomineePhone, userName, amount, payee_id);
+    
+    return { success: true };
+  } catch (error) {
+    console.error('Error sending nominee alert:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+module.exports = {
+  sendNomineeAlert
+};

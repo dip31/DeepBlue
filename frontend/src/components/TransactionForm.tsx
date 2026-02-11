@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useTransactionStore } from '../state/transactionStore';
-import { DollarSign, User, ArrowRight } from 'lucide-react';
+import { useAuthStore } from '../state/authStore';
+import { IndianRupee, User, ArrowRight } from 'lucide-react';
 import type { TransactionIntent } from '../state/transactionStore';
 import signalCapture from '../services/behavioralSignalCapture';
 
@@ -13,6 +14,7 @@ const INTENT_OPTIONS: { value: TransactionIntent; label: string; hint: string }[
 ];
 
 export function TransactionForm({ onSubmit }: { onSubmit: () => void }) {
+  const { user } = useAuthStore();
   const {
     transaction,
     updateTransaction,
@@ -26,6 +28,7 @@ export function TransactionForm({ onSubmit }: { onSubmit: () => void }) {
     confirmationStartTime,
     setConfirmationStartTime,
     payeeTrustScore,
+    setPayeeTrustScore,
   } = useTransactionStore();
 
   const [isFocused, setIsFocused] = useState<string | null>(null);
@@ -87,12 +90,37 @@ export function TransactionForm({ onSubmit }: { onSubmit: () => void }) {
     }, 500);
   };
 
-  const handlePayeeChange = (value: string) => {
+  const handlePayeeChange = async (value: string) => {
     updateTransaction({ payee: value });
     if (!payeeInputStartTime.current) {
       payeeInputStartTime.current = Date.now();
     }
     setLastEditTime(Date.now());
+    
+    // Fetch payee trust score from backend when user enters UPI ID
+    if (value && value.includes('@') && user?.id) {
+      try {
+        const response = await fetch(`http://localhost:3000/payee/${encodeURIComponent(value)}?userId=${user.id}`);
+        if (response.ok) {
+          const data = await response.json();
+          if (data.relationship) {
+            // Update trust score in store
+            setPayeeTrustScore(data.relationship.trust_score / 10); // Convert 0-10 to 0-1 scale
+          } else {
+            // New payee - no relationship found
+            setPayeeTrustScore(null);
+          }
+        } else {
+          // Error or new payee
+          setPayeeTrustScore(null);
+        }
+      } catch (error) {
+        console.error('Failed to fetch payee trust:', error);
+        setPayeeTrustScore(null);
+      }
+    } else {
+      setPayeeTrustScore(null);
+    }
   };
   
   const handlePayeeFocus = () => {
@@ -226,7 +254,7 @@ export function TransactionForm({ onSubmit }: { onSubmit: () => void }) {
         <label className="block text-sm text-blue-200/80 tracking-wide">Amount</label>
         <div className="relative">
           <div className="absolute left-4 top-1/2 -translate-y-1/2 text-blue-300/50">
-            <DollarSign className="w-5 h-5" />
+            <IndianRupee className="w-5 h-5" />
           </div>
           <motion.input
             type="text"

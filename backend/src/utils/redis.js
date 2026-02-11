@@ -8,7 +8,9 @@ const initRedis = async () => {
     redisClient = redis.createClient({
       socket: {
         host: process.env.REDIS_HOST || 'localhost',
-        port: process.env.REDIS_PORT || 6379
+        port: process.env.REDIS_PORT || 6379,
+        connectTimeout: 5000, // 5 second timeout
+        reconnectStrategy: false // Don't retry on failure
       }
     });
 
@@ -24,8 +26,10 @@ const initRedis = async () => {
     await redisClient.connect();
     return redisClient;
   } catch (error) {
-    console.error('Failed to connect to Redis:', error);
+    console.error('Failed to connect to Redis:', error.message);
+    console.log('⚠️ Running without Redis - some features may be limited');
     // Return null to allow graceful degradation
+    redisClient = null;
     return null;
   }
 };

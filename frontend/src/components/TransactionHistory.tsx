@@ -142,7 +142,7 @@ export function TransactionHistory({ onBack }: TransactionHistoryProps) {
       <div className="grid grid-cols-3 gap-3">
         <div className="glass-light rounded-lg p-3 space-y-1">
           <p className="text-xs text-blue-300/60 tracking-wide">Total Sent</p>
-          <p className="text-lg tracking-wide">${totalSent.toFixed(2)}</p>
+          <p className="text-lg tracking-wide">₹{totalSent.toFixed(2)}</p>
         </div>
         <div className="glass-light rounded-lg p-3 space-y-1">
           <p className="text-xs text-blue-300/60 tracking-wide">This Month</p>
@@ -218,7 +218,7 @@ export function TransactionHistory({ onBack }: TransactionHistoryProps) {
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-lg tracking-wide">-${transaction.amount.toFixed(2)}</p>
+                    <p className="text-lg tracking-wide">-₹{transaction.amount.toFixed(2)}</p>
                     <div
                       className={`flex items-center gap-1 justify-end ${getRiskColor(
                         transaction.riskLevel
