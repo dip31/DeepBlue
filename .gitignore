@@ -9,14 +9,25 @@ jspm_packages/
 .env
 .env.local
 .env.sample
+.env.production
+backend/.env
+frontend/.env
 
-# --- 3. System Files ---
+# --- 3. Build Output ---
+# Generated files from build process
+dist/
+build/
+frontend/dist/
+backend/dist/
+.vercel
+
+# --- 4. System Files ---
 # Files created by your computer (Mac or Windows) automatically.
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# --- 4. Editor / IDE Files ---
+# --- 5. Editor / IDE Files ---
 # Settings specific to your VS Code or other editors.
 .vscode/
 .idea/
@@ -24,8 +35,18 @@ desktop.ini
 *.ntvs*
 *.njsproj
 
-# --- 5. Logs ---
+# --- 6. Logs ---
 # Error reports that are only useful on your machine.
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+*.log
+
+# --- 7. Testing ---
+coverage/
+.nyc_output/
+
+# --- 8. Temporary Files ---
+*.tmp
+*.temp
+.cache/
