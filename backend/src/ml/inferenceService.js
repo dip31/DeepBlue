@@ -1,7 +1,7 @@
 /**
  * ML Inference Service
  * 
- * Provides anomaly detection using trained Isolation Forest model
+ * Provides anomaly detection using trained Autoencoder model
  * Contract: docs/ML_CONTRACT_v1.md
  */
 

@@ -1,10 +1,10 @@
 /**
  * Model Training Service
  * 
- * Generates training data and trains the Isolation Forest model
+ * Generates training data and trains the Autoencoder model
  */
 
-const IsolationForest = require('./model');
+const Autoencoder = require('./autoencoder');
 const fs = require('fs').promises;
 const path = require('path');
 
@@ -149,42 +149,24 @@ async function loadPhase1Transactions() {
 }
 
 /**
- * Train the Isolation Forest model
+ * Train the Autoencoder model
  */
 async function trainModel() {
-  console.log('🔄 Training Isolation Forest model...');
+  console.log('🔄 Training Autoencoder model...');
 
   // Generate synthetic data for training (3000 samples for better calibration)
   const synthetic = generateSyntheticTrainingData(3000);
   console.log(`✅ Generated ${synthetic.data.length} synthetic training samples`);
 
-  // Try to load Phase 1 data
-  const phase1Data = await loadPhase1Transactions();
-  if (phase1Data && phase1Data.length > 0) {
-    console.log(`✅ Loaded ${phase1Data.length} Phase 1 transactions`);
-    synthetic.data = synthetic.data.concat(phase1Data);
-  }
-
-  // Train model with more trees for better accuracy
-  const model = new IsolationForest(150, 256, 0.1);
-  model.fit(synthetic.data);
-  console.log('✅ Model training completed');
-
-  // Build calibration from normal samples
-  console.log('\n📊 Building percentile-based calibration...');
-  
-  // Generate ≥3000 normal samples for calibration (more = better accuracy)
-  const calibrationData = generateSyntheticTrainingData(3500);
-  console.log(`✅ Generated ${calibrationData.data.length} normal samples for calibration`);
-  
-  // Normalize calibration samples using model's feature ranges
-  const normalizedCalibration = calibrationData.data.map(sample => {
-    return model._normalize([sample])[0];
+  // Train Autoencoder model (20 → 10 → 5 → 10 → 20)
+  const model = new Autoencoder(20, 10, 5);
+  model.fit(synthetic.data, {
+    epochs: 100,
+    learningRate: 0.01,
+    batchSize: 32,
+    verbose: true
   });
-  
-  // Build calibration percentiles
-  model.buildCalibration(normalizedCalibration);
-  console.log('✅ Calibration completed');
+  console.log('✅ Model training completed');
 
   // Save model (includes calibration percentiles)
   const modelPath = path.join(__dirname, '../models/ml_model.json');
@@ -202,7 +184,16 @@ async function loadModel() {
     const modelPath = path.join(__dirname, '../models/ml_model.json');
     const modelData = await fs.readFile(modelPath, 'utf8');
     const json = JSON.parse(modelData);
-    const model = IsolationForest.fromJSON(json);
+    
+    // Check model type and load accordingly
+    let model;
+    if (json.modelType === 'autoencoder') {
+      model = Autoencoder.fromJSON(json);
+    } else {
+      // Backward compatibility: if no modelType, assume old Isolation Forest
+      console.warn('⚠️  Old model format detected. Please retrain with Autoencoder.');
+      throw new Error('Incompatible model format. Please retrain the model.');
+    }
     
     // Get feature names
     const featureNames = [

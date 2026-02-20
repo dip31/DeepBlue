@@ -10,6 +10,8 @@
     "test:watch": "jest --watch --testTimeout=10000",
     "test:coverage": "jest --coverage --testTimeout=10000",
     "train-model": "node scripts/train-model.js",
+    "train-autoencoder": "node scripts/train-autoencoder.js",
+    "test-autoencoder": "node scripts/test-autoencoder.js",
     "validate-scoring": "node scripts/validate-scoring.js"
   },
   "keywords": [

@@ -8,7 +8,7 @@ jspm_packages/
 # Never push passwords, API keys, or database URLs!
 .env
 .env.local
-.env.sample
+.env.example
 .env.production
 backend/.env
 frontend/.env

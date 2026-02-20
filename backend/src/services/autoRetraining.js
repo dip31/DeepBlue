@@ -157,23 +157,19 @@ async function retrainModel() {
     }
 
     // Train new model with real data
-    console.log('🧠 Training new model...');
-    const IsolationForest = require('../ml/model');
+    console.log('🧠 Training new Autoencoder model...');
+    const Autoencoder = require('../ml/autoencoder');
     const fs = require('fs').promises;
     const path = require('path');
 
-    const model = new IsolationForest(5, 256, 0.1);
-    model.fit(featureVectors);
-    console.log('✅ Model training completed');
-
-    // Build calibration
-    console.log('📊 Building calibration...');
-    const calibrationVectors = featureVectors.slice(0, Math.min(2500, featureVectors.length));
-    const normalizedCalibration = calibrationVectors.map(sample => {
-      return model._normalize([sample])[0];
+    const model = new Autoencoder(20, 10, 5);
+    model.fit(featureVectors, {
+      epochs: 100,
+      learningRate: 0.01,
+      batchSize: 32,
+      verbose: true
     });
-    model.buildCalibration(normalizedCalibration);
-    console.log('✅ Calibration completed');
+    console.log('✅ Autoencoder training completed (includes calibration)');
 
     // Save model
     const modelPath = path.join(__dirname, '../models/ml_model.json');

@@ -13,7 +13,7 @@
  * 
  * HYBRID FORMULA:
  *   rule_score = Σ(category_score × category_weight) × (1 + vulnerability_amplification)
- *   ml_score = anomaly_score from Isolation Forest
+ *   ml_score = anomaly_score from Autoencoder
  *   final_score = (rule_score × rule_weight) + (ml_score × ml_weight)
  *   
  * DEFAULT WEIGHTS:
@@ -79,8 +79,16 @@ async function calculateRiskLevel(transactionData) {
     } else if (isSmallAmount) {
       payeeScore += 0.2; // Reduced for small amounts
       reasons.push('new_payee');
+    } else if (currentAmount >= 50000) {
+      // CRITICAL: Very large amounts to new payees are extremely risky
+      payeeScore += 0.7; // 70% risk for ₹50,000+ to new payee
+      reasons.push('new_payee_large_amount');
+    } else if (currentAmount >= 10000) {
+      // Large amounts to new payees are very risky
+      payeeScore += 0.6; // 60% risk for ₹10,000+ to new payee
+      reasons.push('new_payee_large_amount');
     } else {
-      payeeScore += 0.4; // Standard risk for larger amounts
+      payeeScore += 0.4; // Standard risk for moderate amounts
       reasons.push('new_payee');
     }
   } else if (features.payee.payee_trust_score < 0.3) {
@@ -127,24 +135,35 @@ async function calculateRiskLevel(transactionData) {
   } else {
     // Standard amount risk calculation for established users or larger amounts
     
-    // CRITICAL: For large amounts (≥ ₹5,000), apply aggressive base risk
-    if (currentAmount >= 5000) {
-      // Large amounts are inherently risky - start with base risk
-      if (currentAmount >= 50000) {
-        amountScore += 0.5; // ₹50,000+ = very high base risk
-        reasons.push('very_large_amount');
-      } else if (currentAmount >= 10000) {
-        amountScore += 0.4; // ₹10,000-50,000 = high base risk
-        reasons.push('large_amount');
-      } else {
-        amountScore += 0.3; // ₹5,000-10,000 = moderate base risk
-        reasons.push('large_amount');
-      }
+    // CRITICAL: Absolute amount-based risk (independent of user history)
+    // This ensures large amounts always get appropriate risk scores
+    // Calibrated to user expectations: ₹500+ = noticeable, ₹2000+ = significant, ₹8000+ = high
+    if (currentAmount >= 100000) {
+      amountScore += 1.0; // ₹1,00,000+ = maximum risk (100%)
+      reasons.push('extreme_amount');
+    } else if (currentAmount >= 50000) {
+      amountScore += 0.9; // ₹50,000-1,00,000 = very high risk (90%)
+      reasons.push('very_large_amount');
+    } else if (currentAmount >= 20000) {
+      amountScore += 0.8; // ₹20,000-50,000 = high risk (80%)
+      reasons.push('large_amount');
+    } else if (currentAmount >= 10000) {
+      amountScore += 0.7; // ₹10,000-20,000 = significant risk (70%)
+      reasons.push('large_amount');
+    } else if (currentAmount >= 5000) {
+      amountScore += 0.55; // ₹5,000-10,000 = moderate-high risk (55%)
+      reasons.push('large_amount');
+    } else if (currentAmount >= 2000) {
+      amountScore += 0.4; // ₹2,000-5,000 = moderate risk (40%)
+      reasons.push('moderate_amount');
+    } else if (currentAmount >= 500) {
+      amountScore += 0.25; // ₹500-2,000 = low-moderate risk (25%)
+      reasons.push('noticeable_amount');
     }
     
     // Check if this is the largest transaction ever (only flag if amount is significant)
     if (features.amount.is_largest_ever && currentAmount >= 1000) {
-      amountScore += 0.35;
+      amountScore += 0.2; // Reduced from 0.35 since absolute amount already contributes
       reasons.push('largest_transaction_ever');
     }
 
@@ -155,26 +174,26 @@ async function calculateRiskLevel(transactionData) {
     if (currentAmount >= 500) {
       if (amountRatio > 10) {
         // 10x+ average = extreme spike
-        amountScore += 0.5;
+        amountScore += 0.3; // Reduced since absolute amount already contributes
         reasons.push('extreme_amount_deviation');
       } else if (amountRatio > 5) {
         // 5-10x average = very high spike
-        amountScore += 0.4;
+        amountScore += 0.25;
         reasons.push('very_high_amount_spike');
       } else if (amountRatio > 3) {
         // 3-5x average = significant spike
-        amountScore += 0.25;
+        amountScore += 0.15;
         reasons.push('significant_amount_spike');
       } else if (amountRatio > 2) {
         // 2-3x average = moderate spike
-        amountScore += 0.15;
+        amountScore += 0.1;
         reasons.push('moderate_amount_spike');
       }
     }
 
     // Check if amount is near historical maximum (only for amounts >= ₹1000)
     if (features.amount.near_max && currentAmount >= 1000) {
-      amountScore += 0.15;
+      amountScore += 0.1; // Reduced from 0.15
       reasons.push('amount_near_max');
     }
 
@@ -186,7 +205,7 @@ async function calculateRiskLevel(transactionData) {
       
       // Only flag escalation if current amount is significant (>= ₹500)
       if (currentAmount >= 500 && currentAmount > recentAvg * 2) {
-        amountScore += 0.2;
+        amountScore += 0.15;
         reasons.push('amount_escalation_pattern');
       }
     }
@@ -200,7 +219,15 @@ async function calculateRiskLevel(transactionData) {
   // Max Score: 1.0 | Typical Range: 0.0-0.6
   let urgencyScore = 0;
 
-  if (features.time_urgency.is_unusual_hour && userProfile.user_type !== 'HEAVY') {
+  // Check for late night transactions (10 PM - 4 AM)
+  const currentHour = new Date().getHours();
+  const isLateNight = currentHour >= 22 || currentHour < 4;
+  
+  if (isLateNight) {
+    // Late night transactions are inherently riskier
+    urgencyScore += 0.25;
+    reasons.push('late_night_transaction');
+  } else if (features.time_urgency.is_unusual_hour && userProfile.user_type !== 'HEAVY') {
     urgencyScore += 0.2;
     reasons.push('unusual_hour');
   }
@@ -315,8 +342,8 @@ async function calculateRiskLevel(transactionData) {
   // Single categories cannot dominate (max weight 0.30 = payee still only 30% of score)
   // Vulnerability acts as force multiplier (+50% per point of vulnerability) for new/inexperienced users
   const weights = {
-    payee: 0.30,        // Payee trust is MOST critical (30%)
-    amount: 0.30,       // Amount deviation is CRITICAL (30%)
+    payee: 0.25,        // Payee trust is critical (25%)
+    amount: 0.35,       // Amount is MOST critical (35%) - increased from 0.30
     urgency: 0.15,      // Time pressure is a scam tactic (15%)
     intent: 0.10,       // Intent mismatches are suspicious (10%)
     hesitation: 0.05,   // Behavioral confusion (5%)
@@ -532,8 +559,14 @@ async function calculateRiskLevel(transactionData) {
 function buildRiskExplanation(riskLevel, reasons, features) {
   const explanations = {
     'new_payee': 'First transaction with this recipient',
+    'new_payee_large_amount': 'Large amount to new recipient',
     'low_trust_payee': 'Recipient has limited transaction history',
     'new_individual_risky_intent': 'New individual recipient + risky transaction type',
+    'extreme_amount': 'Extremely large amount (₹1,00,000+)',
+    'very_large_amount': 'Very large amount (₹50,000+)',
+    'large_amount': 'Large amount (₹5,000+)',
+    'moderate_amount': 'Moderate amount (₹2,000+)',
+    'noticeable_amount': 'Noticeable amount (₹500+)',
     'largest_transaction_ever': 'Largest amount you\'ve ever sent',
     'extreme_amount_deviation': 'Amount is 10x+ your typical transaction',
     'very_high_amount_spike': 'Amount is 5-10x your typical transaction',
@@ -542,6 +575,7 @@ function buildRiskExplanation(riskLevel, reasons, features) {
     'moderate_amount_spike': 'Amount is 2x+ your typical transaction',
     'amount_near_max': 'Amount approaching your maximum',
     'amount_escalation_pattern': 'Amount increasing rapidly across recent transactions',
+    'late_night_transaction': 'Late night transaction (10 PM - 4 AM)',
     'unusual_hour': 'Transaction at unusual time for you',
     'rapid_transaction_velocity': 'Multiple transactions in short time',
     'rushed_confirmation': 'Confirmed faster than your usual pace',

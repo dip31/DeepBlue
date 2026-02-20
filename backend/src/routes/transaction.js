@@ -42,6 +42,62 @@ router.post('/intent', async (req, res) => {
     // Generate transaction ID
     const transaction_id = uuidv4();
     
+    // CRITICAL: Create/update payee relationship BEFORE risk calculation
+    // This ensures "new recipient" status is accurate for the current transaction
+    try {
+      let payeeRelationship = await PayeeRelationship.findOne({ user_id, payee_id });
+      
+      if (!payeeRelationship) {
+        // Create new payee relationship
+        payeeRelationship = new PayeeRelationship({
+          user_id,
+          payee_id,
+          payee_name: payee_id, // Use payee_id as name for now
+          total_transactions: 0, // Will be incremented below
+          successful_transactions: 0,
+          failed_transactions: 0,
+          total_amount_sent: 0,
+          avg_amount: 0,
+          max_amount: 0,
+          min_amount: 0,
+          first_seen_date: new Date(),
+          last_transaction_date: new Date(),
+          trust_score: 0,
+          is_new_payee: true,
+          is_one_time: true,
+          is_recurring: false
+        });
+        
+        await payeeRelationship.save();
+        console.log(`✅ Created new payee relationship: ${user_id} -> ${payee_id}`);
+      }
+      
+      // Update relationship stats BEFORE risk calculation
+      // This ensures the risk engine sees accurate transaction counts
+      payeeRelationship.total_transactions += 1;
+      payeeRelationship.last_transaction_date = new Date();
+      
+      // Update is_one_time and is_recurring flags
+      payeeRelationship.is_one_time = payeeRelationship.total_transactions === 1;
+      payeeRelationship.is_recurring = payeeRelationship.total_transactions >= 3;
+      
+      // Update is_new_payee based on days since first transaction AND transaction count
+      const daysSinceFirst = Math.floor(
+        (Date.now() - new Date(payeeRelationship.first_seen_date)) / (1000 * 60 * 60 * 24)
+      );
+      payeeRelationship.days_since_first_transaction = daysSinceFirst;
+      const successfulTxns = payeeRelationship.total_transactions - (payeeRelationship.failed_transactions || 0);
+      
+      // New if less than 30 days AND less than 3 successful transactions
+      payeeRelationship.is_new_payee = daysSinceFirst < 30 && successfulTxns < 3;
+      
+      await payeeRelationship.save();
+      console.log(`✅ Updated payee relationship BEFORE risk calc: ${user_id} -> ${payee_id} (${payeeRelationship.total_transactions} transactions, is_new: ${payeeRelationship.is_new_payee})`);
+    } catch (error) {
+      console.error('Error creating/updating payee relationship:', error);
+      // Don't block transaction if this fails
+    }
+    
     // PHASE 1: Extract behavioral features (6 categories)
     let extracted;
     try {
@@ -101,60 +157,6 @@ router.post('/intent', async (req, res) => {
     });
     
     await transaction.save();
-    
-    // IMMEDIATE: Create/update payee relationship record
-    // This ensures "new recipient" status is accurate for subsequent transactions
-    try {
-      let payeeRelationship = await PayeeRelationship.findOne({ user_id, payee_id });
-      
-      if (!payeeRelationship) {
-        // Create new payee relationship
-        payeeRelationship = new PayeeRelationship({
-          user_id,
-          payee_id,
-          payee_name: payee_id, // Use payee_id as name for now
-          total_transactions: 1,
-          successful_transactions: 0, // Will be updated on feedback
-          failed_transactions: 0,
-          total_amount_sent: amount,
-          avg_amount: amount,
-          max_amount: amount,
-          min_amount: amount,
-          first_seen_date: new Date(),
-          last_transaction_date: new Date(),
-          trust_score: 0, // Start with 0, will increase with successful transactions
-          is_new_payee: true,
-          is_one_time: true,
-          is_recurring: false
-        });
-        
-        await payeeRelationship.save();
-        console.log(`✅ Created new payee relationship: ${user_id} -> ${payee_id}`);
-      } else {
-        // Update existing relationship (increment transaction count)
-        payeeRelationship.total_transactions += 1;
-        payeeRelationship.last_transaction_date = new Date();
-        
-        // Update is_one_time and is_recurring flags
-        payeeRelationship.is_one_time = payeeRelationship.total_transactions === 1;
-        payeeRelationship.is_recurring = payeeRelationship.total_transactions >= 3;
-        
-        // Update is_new_payee based on days since first transaction AND transaction count
-        const daysSinceFirst = Math.floor(
-          (Date.now() - new Date(payeeRelationship.first_seen_date)) / (1000 * 60 * 60 * 24)
-        );
-        const successfulTxns = payeeRelationship.total_transactions - (payeeRelationship.failed_transactions || 0);
-        
-        // New if less than 30 days AND less than 3 successful transactions
-        payeeRelationship.is_new_payee = daysSinceFirst < 30 && successfulTxns < 3;
-        
-        await payeeRelationship.save();
-        console.log(`✅ Updated payee relationship: ${user_id} -> ${payee_id} (${payeeRelationship.total_transactions} transactions, is_new: ${payeeRelationship.is_new_payee})`);
-      }
-    } catch (error) {
-      console.error('Error creating/updating payee relationship:', error);
-      // Don't block transaction if this fails
-    }
     
     // Send trusted contact alert IMMEDIATELY for MEDIUM/HIGH-risk transactions
     // This gives the trusted contact time to contact the user and potentially stop the transaction

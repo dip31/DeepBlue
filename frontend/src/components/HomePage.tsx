@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { ArrowRight, TrendingUp, Shield, Clock, LogOut, RefreshCw } from 'lucide-react';
+import { ArrowRight, TrendingUp, Shield, LogOut, RefreshCw } from 'lucide-react';
 import { useAuthStore } from '../state/authStore';
 import { useTransactionStore } from '../state/transactionStore';
 import { useState, useEffect } from 'react';
@@ -228,8 +228,8 @@ export function HomePage({ onNavigate }: HomePageProps) {
         <ArrowRight className="w-5 h-5 text-blue-400 transition-transform group-hover:translate-x-1" />
       </motion.button>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-3 gap-3">
+      {/* Stats Grid - 2 columns */}
+      <div className="grid grid-cols-2 gap-3">
         <motion.div
           className="glass-light rounded-lg p-4 space-y-2"
           initial={{ opacity: 0, y: 10 }}
@@ -257,21 +257,6 @@ export function HomePage({ onNavigate }: HomePageProps) {
           <div>
             <p className="text-xs text-blue-300/60 tracking-wide">Protected</p>
             <p className="text-lg tracking-wide">100%</p>
-          </div>
-        </motion.div>
-
-        <motion.div
-          className="glass-light rounded-lg p-4 space-y-2"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-        >
-          <div className="w-8 h-8 rounded-full bg-purple-500/20 flex items-center justify-center">
-            <Clock className="w-4 h-4 text-purple-400" />
-          </div>
-          <div>
-            <p className="text-xs text-blue-300/60 tracking-wide">Avg Time</p>
-            <p className="text-lg tracking-wide">3s</p>
           </div>
         </motion.div>
       </div>

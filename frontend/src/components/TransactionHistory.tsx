@@ -94,9 +94,12 @@ export function TransactionHistory({ onBack }: TransactionHistoryProps) {
     return date.toLocaleDateString();
   };
 
-  // Calculate stats from real transactions
-  const totalSent = transactions.reduce((sum, t) => sum + t.amount, 0);
-  const thisMonth = transactions.filter(t => {
+  // Calculate stats from real transactions (only CONFIRMED/completed)
+  const confirmedTransactions = transactions.filter(
+    t => t.status === 'CONFIRMED' || t.status === 'completed'
+  );
+  const totalSent = confirmedTransactions.reduce((sum, t) => sum + t.amount, 0);
+  const thisMonth = confirmedTransactions.filter(t => {
     const txDate = new Date(t.date);
     const now = new Date();
     return txDate.getMonth() === now.getMonth() && txDate.getFullYear() === now.getFullYear();
